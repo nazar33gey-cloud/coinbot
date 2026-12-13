@@ -5,7 +5,7 @@
 
 #include <algorithm>
 #include <cstdint>
-#include <fstream>
+#include <sstream>
 #include <random>
 #include <string>
 #include <vector>
@@ -37,7 +37,7 @@ namespace bot {
         return Mod::get()->getSettingValue<bool>("enabled");
     }
 
-    std::filesystem::path file(PlayLayer* pl) {
+    auto file(PlayLayer* pl) {
         return Mod::get()->getSaveDir() /
             fmt::format("macro_{}.txt", pl->m_level->m_levelID.value());
     }
@@ -46,7 +46,8 @@ namespace bot {
         best.clear();
         bestTick = stuck = attempts = 0;
         solved = false;
-        std::ifstream in(file(pl));
+        auto text = geode::utils::file::readString(file(pl));
+        std::istringstream in(text ? text.unwrap() : std::string());
         std::string data;
         if (in >> bestTick >> data) {
             for (char c : data) best.push_back(c == '1');
@@ -57,10 +58,13 @@ namespace bot {
     }
 
     void save(PlayLayer* pl) {
-        std::ofstream out(file(pl));
+        std::ostringstream out;
         out << bestTick << ' ';
         for (auto b : best) out << (b ? '1' : '0');
         if (best.empty()) out << '0';
+        if (!geode::utils::file::writeString(file(pl), out.str())) {
+            log::warn("Не удалось сохранить макрос");
+        }
     }
 
     // Новый вариант: берём лучший и переигрываем кусок перед местом провала.
